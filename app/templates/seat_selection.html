@@ -1,0 +1,130 @@
+<!-- app/templates/seat_selection.html -->
+{% extends "base.html" %}
+
+{% block title %}Select Seats • {{ show.movie_title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 pb-32">
+
+    <!-- Screening Summary Bar -->
+    <div class="glass-panel rounded-2xl p-4 sm:p-6 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-extrabold text-[11px] uppercase">
+                    {{ show.rating }}
+                </span>
+                <h1 class="text-xl sm:text-2xl font-black text-white">
+                    {{ show.movie_title }}
+                </h1>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                {{ show.theatre_name }} ({{ show.theatre_city }}) • Screen {{ show.screen_number }} ({{ show.screen_type }}) • {{ show.show_date }} at {{ show.start_time }}
+            </p>
+        </div>
+
+        <!-- 5-Minute Countdown Timer Banner (Hidden until lock acquired) -->
+        <div id="lock-timer-banner" class="hidden flex items-center gap-3 px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 timer-pulse">
+            <svg class="w-5 h-5 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div>
+                <div class="text-[10px] uppercase font-bold text-amber-400 tracking-wider">Seats Locked For</div>
+                <div id="timer-display" class="text-lg font-mono font-black text-amber-300 leading-none">05:00</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Color Legend Bar -->
+    <div class="flex flex-wrap items-center justify-center gap-6 py-2 text-xs font-semibold text-slate-300 border-b border-white/5 pb-4">
+        <div class="flex items-center gap-2">
+            <span class="seat seat-available pointer-events-none w-5 h-5 text-[10px]"></span>
+            <span>Available</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="seat seat-selected pointer-events-none w-5 h-5 text-[10px]"></span>
+            <span>Selected by You</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="seat seat-locked pointer-events-none w-5 h-5 text-[10px]"></span>
+            <span>Locked by Others (Active)</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="seat seat-booked pointer-events-none w-5 h-5 text-[10px]"></span>
+            <span>Sold Out / Booked</span>
+        </div>
+    </div>
+
+    <!-- Seat Tiers Pricing Legend -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+        <div class="p-3 rounded-xl bg-slate-900/60 border border-white/5">
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Rows A-C (Standard)</div>
+            <div class="text-sm font-extrabold text-white mt-0.5">₹{{ "%.2f"|format(show.base_price|float * 1.0) }}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/60 border border-amber-500/20">
+            <div class="text-[11px] font-bold text-amber-400 uppercase tracking-wider">Rows D-H (Premium)</div>
+            <div class="text-sm font-extrabold text-white mt-0.5">₹{{ "%.2f"|format(show.base_price|float * 1.3) }}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/60 border border-purple-500/20">
+            <div class="text-[11px] font-bold text-purple-400 uppercase tracking-wider">Rows I-J (VIP Recliner)</div>
+            <div class="text-sm font-extrabold text-white mt-0.5">₹{{ "%.2f"|format(show.base_price|float * 1.7) }}</div>
+        </div>
+    </div>
+
+    <!-- Cinema Curved Screen Graphic -->
+    <div class="cinema-screen-container text-center pt-4 pb-12">
+        <div class="cinema-screen-curve max-w-xl mx-auto"></div>
+        <div class="text-[11px] font-bold tracking-[0.25em] text-slate-400 uppercase mt-4">
+            Curved All-Eyes Cinema Screen
+        </div>
+    </div>
+
+    <!-- Interactive Seat Grid -->
+    <div class="overflow-x-auto pb-6">
+        <div id="seat-grid" 
+             data-show-id="{{ show.show_id }}" 
+             data-base-price="{{ show.base_price }}"
+             data-discount="{% if current_customer.membership_tier == 'PLATINUM' %}0.15{% elif current_customer.membership_tier == 'GOLD' %}0.10{% elif current_customer.membership_tier == 'SILVER' %}0.05{% else %}0.00{% endif %}"
+             class="min-w-[600px] flex flex-col items-center justify-center">
+            <!-- Dynamically populated by seatmap.js -->
+            <div class="text-slate-400 py-12 flex items-center gap-2">
+                <svg class="animate-spin h-5 w-5 text-amber-400" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+                <span>Loading real-time seat matrix from MySQL...</span>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Floating Bottom Checkout Drawer -->
+<div id="checkout-bottom-bar" class="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-xl border-t border-white/10 shadow-2xl transform translate-y-full transition-transform duration-300">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+        
+        <!-- Left: Selected Seats Summary -->
+        <div class="space-y-1 text-center sm:text-left">
+            <div class="text-xs text-slate-400">Selected Seats:</div>
+            <div id="selected-seats-list" class="flex flex-wrap gap-1.5 justify-center sm:justify-start"></div>
+        </div>
+
+        <!-- Right: Total and Proceed Button -->
+        <div class="flex items-center gap-6">
+            <div class="text-right">
+                <div class="text-[11px] text-slate-400 uppercase font-semibold">
+                    Total Estimated
+                    {% if current_customer.membership_tier != 'REGULAR' %}
+                    <span class="text-amber-400">({{ current_customer.membership_tier }} tier discount applied)</span>
+                    {% endif %}
+                </div>
+                <div id="total-price-display" class="text-2xl font-black text-amber-300">₹0.00</div>
+            </div>
+
+            <button id="proceed-btn" type="button" 
+                    class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-sm shadow-xl shadow-amber-500/20 hover:scale-105 transition-all">
+                Lock Seats & Proceed to Payment
+            </button>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/seatmap.js') }}"></script>
+{% endblock %}

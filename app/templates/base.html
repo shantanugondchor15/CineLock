@@ -1,0 +1,153 @@
+<!-- app/templates/base.html -->
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CineLock - DBMS Movie Ticketing System{% endblock %}</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cinema: {
+                            dark: '#080b13',
+                            card: '#111827',
+                            border: 'rgba(255, 255, 255, 0.08)',
+                            gold: '#f59e0b',
+                            red: '#ef4444'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Chart.js with CDN Fallback -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        if (typeof Chart === 'undefined') {
+            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>');
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    </style>
+</head>
+<body class="bg-[#080b13] text-slate-100 min-h-screen flex flex-col selection:bg-amber-500 selection:text-black">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2.5 max-w-md w-full pointer-events-none"></div>
+
+    <!-- Navigation Header -->
+    <header class="sticky top-0 z-40 bg-[#0c101d]/90 backdrop-blur-md border-b border-white/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            
+            <!-- Logo & Brand -->
+            <div class="flex items-center gap-8">
+                <a href="{{ url_for('index') }}" class="flex items-center gap-3 group">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-amber-300 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
+                        🎬
+                    </div>
+                    <div>
+                        <div class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-amber-400 via-amber-200 to-white bg-clip-text text-transparent">
+                            CineLock
+                        </div>
+                        <div class="text-[10px] tracking-wider uppercase font-semibold text-slate-400 -mt-1">
+                            DBMS Project • Seat Locking
+                        </div>
+                    </div>
+                </a>
+
+                <nav class="hidden md:flex items-center gap-6 text-sm font-medium">
+                    <a href="{{ url_for('index') }}" class="text-slate-300 hover:text-amber-400 transition-colors">Movies</a>
+                    <a href="{{ url_for('my_bookings') }}" class="text-slate-300 hover:text-amber-400 transition-colors">My Bookings</a>
+                    <a href="{{ url_for('admin') }}" class="text-slate-300 hover:text-amber-400 transition-colors flex items-center gap-1.5">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Admin Dashboard
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Customer Profile & Session Switcher -->
+            <div class="flex items-center gap-4">
+                <div class="relative group">
+                    <button class="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-slate-900/80 border border-white/10 hover:border-amber-500/50 transition-all text-xs">
+                        <div class="w-7 h-7 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold flex items-center justify-center">
+                            {{ (current_customer.first_name or 'G')[0] }}
+                        </div>
+                        <div class="text-left hidden sm:block">
+                            <div class="font-semibold text-slate-200 leading-tight">
+                                {{ current_customer.first_name }} {{ current_customer.last_name }}
+                            </div>
+                            <div class="text-[10px] font-bold text-amber-400 uppercase tracking-wide">
+                                {{ current_customer.membership_tier }} TIER
+                            </div>
+                        </div>
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+
+                    <!-- Dropdown for Switching Customer Profile -->
+                    <div class="absolute right-0 mt-2 w-64 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-white/10 shadow-2xl p-2 hidden group-hover:block z-50">
+                        <div class="px-3 py-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-white/5">
+                            Switch Active Customer
+                        </div>
+                        <div class="max-h-60 overflow-y-auto mt-1">
+                            {% for c in customer_list %}
+                            <a href="{{ url_for('switch_customer', customer_id=c.customer_id) }}" 
+                               class="flex items-center justify-between px-3 py-2 rounded-xl text-xs hover:bg-white/5 transition-colors {% if c.customer_id == current_customer.customer_id %}bg-amber-500/10 text-amber-300 font-semibold border border-amber-500/20{% else %}text-slate-300{% endif %}">
+                                <span>{{ c.first_name }} {{ c.last_name }}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full {% if c.membership_tier == 'PLATINUM' %}bg-amber-400/20 text-amber-300{% elif c.membership_tier == 'GOLD' %}bg-yellow-400/20 text-yellow-300{% elif c.membership_tier == 'SILVER' %}bg-slate-400/20 text-slate-300{% else %}bg-slate-700 text-slate-400{% endif %}">
+                                    {{ c.membership_tier }}
+                                </span>
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <a href="{{ url_for('admin') }}" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/10 hover:shadow-amber-500/30 hover:scale-105 transition-all">
+                    Admin
+                </a>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-20 border-t border-white/10 bg-[#06080f] py-12 text-sm text-slate-500">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="flex items-center gap-3">
+                <span class="text-xl">🎬</span>
+                <div>
+                    <span class="font-bold text-slate-200">CineLock</span> — Relational DBMS Movie Ticketing Architecture
+                    <div class="text-xs text-slate-500">MySQL 8 InnoDB • 3NF Schema • Pessimistic Lock Engine</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-6 text-xs text-slate-400">
+                <span>Concurrency-Safe Transactions</span>
+                <span>•</span>
+                <span>Deadlock Avoidance</span>
+                <span>•</span>
+                <span>Automated Lock Cleanups</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Global Scripts -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

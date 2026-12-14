@@ -1,0 +1,218 @@
+<!-- app/templates/admin.html -->
+{% extends "base.html" %}
+
+{% block title %}Admin Concurrency & Revenue Analytics • CineLock{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+
+    <!-- Header & Quick Actions -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-6">
+        <div>
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                <span class="text-xs uppercase font-bold text-amber-400 tracking-wider">Database Operations & Analytics</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black text-white mt-1">
+                Admin Control Center
+            </h1>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <button id="clean-locks-btn" type="button" 
+                    class="px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span>Release All Locks Now</span>
+            </button>
+            <a href="{{ url_for('index') }}" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs uppercase tracking-wider transition-colors">
+                Back to Site
+            </a>
+        </div>
+    </div>
+
+    <!-- 4 KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        
+        <!-- KPI 1: Revenue Today -->
+        <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-2">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Revenue Today</div>
+            <div class="text-3xl font-black text-white">₹{{ "%.2f"|format(kpis.revenue_today) }}</div>
+            <div class="text-[11px] text-emerald-400 font-medium">Real-time confirmed gross receipts</div>
+        </div>
+
+        <!-- KPI 2: Tickets Sold -->
+        <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-2">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Tickets Sold</div>
+            <div class="text-3xl font-black text-white">{{ kpis.total_tickets }}</div>
+            <div class="text-[11px] text-slate-400 font-medium">Across all screenings</div>
+        </div>
+
+        <!-- KPI 3: Occupancy -->
+        <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-2">
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Overall Occupancy</div>
+            <div class="text-3xl font-black text-amber-300">{{ kpis.overall_occupancy }}%</div>
+            <div class="text-[11px] text-slate-400 font-medium">System-wide seat utilization</div>
+        </div>
+
+        <!-- KPI 4: Active Locks -->
+        <div class="glass-panel-glow rounded-2xl p-6 border border-amber-500/30 space-y-2">
+            <div class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center justify-between">
+                <span>Active Seat Locks</span>
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            </div>
+            <div class="text-3xl font-black text-amber-300">{{ kpis.active_locks }}</div>
+            <div class="text-[11px] text-amber-200/80 font-medium">In-flight checkout transactions</div>
+        </div>
+
+    </div>
+
+    <!-- Real-Time Active Locks Table -->
+    <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-4">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                <span>🔒 Real-Time Active Locks (InnoDB Pessimistic Locks)</span>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">{{ active_locks|length }} Active</span>
+            </h2>
+            <div class="text-xs text-slate-500">Querying active_locks_view</div>
+        </div>
+
+        {% if active_locks %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="text-[10px] text-slate-400 uppercase bg-slate-900/80 border-b border-white/10">
+                    <tr>
+                        <th class="py-3 px-4">Seat</th>
+                        <th class="py-3 px-4">Tier</th>
+                        <th class="py-3 px-4">Movie & Showtime</th>
+                        <th class="py-3 px-4">Customer</th>
+                        <th class="py-3 px-4">Expiry Time</th>
+                        <th class="py-3 px-4">Remaining</th>
+                        <th class="py-3 px-4 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-white/5">
+                    {% for l in active_locks %}
+                    <tr class="hover:bg-white/5 transition-colors">
+                        <td class="py-3 px-4 font-mono font-bold text-amber-300">{{ l.seat_label }}</td>
+                        <td class="py-3 px-4">{{ l.seat_tier }}</td>
+                        <td class="py-3 px-4 font-semibold text-white">{{ l.movie_title }} ({{ l.theatre_name }}, Sc {{ l.screen_number }})</td>
+                        <td class="py-3 px-4">{{ l.customer_name }} ({{ l.customer_email }})</td>
+                        <td class="py-3 px-4 font-mono text-slate-400">{{ l.lock_expiry }}</td>
+                        <td class="py-3 px-4 font-mono font-bold text-amber-400">{{ l.seconds_remaining }}s</td>
+                        <td class="py-3 px-4 text-right">
+                            <button type="button" onclick="unlockSpecificSeat({{ l.show_id }}, {{ l.seat_id }})" 
+                                    class="px-3 py-1 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300 font-bold text-xs rounded-lg transition-colors">
+                                Force Unlock
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-6 text-center text-xs text-slate-400 bg-slate-950/40 rounded-xl border border-white/5">
+            No active seat locks at this second. All seats are either booked or available.
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Chart.js Visualizations (4 Charts) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <!-- Chart 1: Revenue per Movie -->
+        <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Gross Revenue per Movie</h3>
+                <span class="text-xs text-slate-500">From revenue_per_movie_view</span>
+            </div>
+            <div class="h-64">
+                <canvas id="chart-revenue-movie"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 2: Occupancy per Show -->
+        <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Occupancy Rate per Show (%)</h3>
+                <span class="text-xs text-slate-500">From available_seats_view</span>
+            </div>
+            <div class="h-64">
+                <canvas id="chart-occupancy-show"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 3: Peak Booking Hours -->
+        <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Peak Booking Hours</h3>
+                <span class="text-xs text-slate-500">Hourly transaction density</span>
+            </div>
+            <div class="h-64">
+                <canvas id="chart-peak-hours"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 4: Membership Tier Split -->
+        <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Bookings by Membership Tier</h3>
+                <span class="text-xs text-slate-500">Customer loyalty segments</span>
+            </div>
+            <div class="h-64 flex items-center justify-center">
+                <canvas id="chart-membership-tier"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Recent Bookings Table -->
+    <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-4">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold text-white">Recent Transactions & Bookings</h2>
+            <div class="text-xs text-slate-500">From booking_summary_view</div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="text-[10px] text-slate-400 uppercase bg-slate-900/80 border-b border-white/10">
+                    <tr>
+                        <th class="py-3 px-4">Ref</th>
+                        <th class="py-3 px-4">Customer</th>
+                        <th class="py-3 px-4">Movie</th>
+                        <th class="py-3 px-4">Seats</th>
+                        <th class="py-3 px-4">Amount</th>
+                        <th class="py-3 px-4">Payment</th>
+                        <th class="py-3 px-4">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-white/5">
+                    {% for b in recent_bookings %}
+                    <tr class="hover:bg-white/5 transition-colors">
+                        <td class="py-3 px-4 font-mono font-bold text-amber-400">{{ b.booking_reference }}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-medium text-white">{{ b.customer_name }}</div>
+                            <div class="text-[10px] text-slate-500">{{ b.membership_tier }}</div>
+                        </td>
+                        <td class="py-3 px-4 font-semibold text-white">{{ b.movie_title }}</td>
+                        <td class="py-3 px-4 font-mono">{{ b.seat_numbers }}</td>
+                        <td class="py-3 px-4 font-bold text-amber-300">₹{{ "%.2f"|format(b.total_amount|float) }}</td>
+                        <td class="py-3 px-4">{{ b.payment_method }}</td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase {% if b.booking_status == 'CONFIRMED' %}bg-emerald-500/20 text-emerald-300{% else %}bg-rose-500/20 text-rose-300{% endif %}">
+                                {{ b.booking_status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

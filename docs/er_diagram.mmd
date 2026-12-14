@@ -1,0 +1,129 @@
+erDiagram
+    CUSTOMER ||--o{ BOOKING : places
+    CUSTOMER ||--o{ SHOW_SEAT : locks
+    CUSTOMER ||--o{ SEAT_AUDIT_LOG : audits
+
+    THEATRE ||--|{ SCREEN : contains
+    SCREEN ||--|{ SEAT : has
+    SCREEN ||--o{ SHOW_TIME : hosts
+
+    MOVIE ||--o{ SHOW_TIME : features
+
+    SHOW_TIME ||--|{ SHOW_SEAT : allocates
+    SEAT ||--|{ SHOW_SEAT : represents
+
+    SHOW_TIME ||--o{ BOOKING : reserves
+    BOOKING ||--|{ BOOKING_SEAT : includes
+    SEAT ||--o{ BOOKING_SEAT : booked_in
+
+    BOOKING ||--|| PAYMENT : generates
+
+    CUSTOMER {
+        int customer_id PK
+        string first_name
+        string last_name
+        string email UK
+        string phone UK
+        enum membership_tier
+        timestamp created_at
+    }
+
+    THEATRE {
+        int theatre_id PK
+        string name
+        string city
+        string address
+        int total_screens
+        timestamp created_at
+    }
+
+    SCREEN {
+        int screen_id PK
+        int theatre_id FK
+        int screen_number
+        enum screen_type
+        int total_seats
+        timestamp created_at
+    }
+
+    SEAT {
+        int seat_id PK
+        int screen_id FK
+        char seat_row
+        int seat_number
+        enum seat_tier
+        decimal price_multiplier
+    }
+
+    MOVIE {
+        int movie_id PK
+        string title
+        string genre
+        int duration_minutes
+        enum rating
+        string language
+        date release_date
+        string poster_url
+        text synopsis
+        timestamp created_at
+    }
+
+    SHOW_TIME {
+        int show_id PK
+        int movie_id FK
+        int screen_id FK
+        date show_date
+        time start_time
+        time end_time
+        decimal base_price
+        timestamp created_at
+    }
+
+    SHOW_SEAT {
+        int show_seat_id PK
+        int show_id FK
+        int seat_id FK
+        enum status
+        int locked_by FK
+        datetime lock_expiry
+        int version
+    }
+
+    BOOKING {
+        int booking_id PK
+        string booking_reference UK
+        int show_id FK
+        int customer_id FK
+        decimal total_amount
+        enum status
+        timestamp booking_time
+    }
+
+    BOOKING_SEAT {
+        int booking_seat_id PK
+        int booking_id FK
+        int seat_id FK
+        decimal seat_price
+    }
+
+    PAYMENT {
+        int payment_id PK
+        int booking_id FK
+        enum payment_method
+        string transaction_reference UK
+        decimal amount
+        enum payment_status
+        timestamp payment_time
+    }
+
+    SEAT_AUDIT_LOG {
+        int log_id PK
+        int show_seat_id
+        int show_id
+        int seat_id
+        string old_status
+        string new_status
+        int changed_by_customer
+        string action_type
+        timestamp changed_at
+    }

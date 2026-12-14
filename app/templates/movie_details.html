@@ -1,0 +1,121 @@
+<!-- app/templates/movie_details.html -->
+{% extends "base.html" %}
+
+{% block title %}{{ movie.title }} • Showtimes & Theatres{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+
+    <!-- Movie Banner Header -->
+    <div class="relative overflow-hidden rounded-3xl bg-slate-900 border border-white/10 p-6 sm:p-10 shadow-2xl">
+        <div class="flex flex-col md:flex-row gap-8 items-center md:items-start">
+            
+            <!-- Movie Poster -->
+            <div class="w-48 sm:w-56 shrink-0 aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-black">
+                <img src="{{ movie.poster_url }}" alt="{{ movie.title }}" class="w-full h-full object-cover">
+            </div>
+
+            <!-- Movie Metadata -->
+            <div class="space-y-4 text-center md:text-left flex-grow">
+                <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
+                    <span class="px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold uppercase">
+                        {{ movie.rating }}
+                    </span>
+                    <span class="px-2.5 py-1 rounded-md bg-white/10 text-slate-200 text-xs font-semibold">
+                        {{ movie.language }}
+                    </span>
+                    <span class="px-2.5 py-1 rounded-md bg-white/10 text-slate-200 text-xs font-semibold">
+                        {{ movie.duration_minutes }} Mins
+                    </span>
+                    <span class="text-xs text-slate-400">
+                        Released: {{ movie.release_date }}
+                    </span>
+                </div>
+
+                <h1 class="text-3xl sm:text-4xl font-black text-white tracking-tight">
+                    {{ movie.title }}
+                </h1>
+
+                <p class="text-xs sm:text-sm font-medium text-amber-400">
+                    {{ movie.genre }}
+                </p>
+
+                <p class="text-slate-300 text-sm max-w-3xl leading-relaxed">
+                    {{ movie.synopsis }}
+                </p>
+
+                <!-- Active Customer Discount Notice -->
+                <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200">
+                    <span>👑</span>
+                    <span>Logged in as <strong>{{ current_customer.first_name }} ({{ current_customer.membership_tier }})</strong> — Enjoy automatic tier discounts on all seats!</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Theatres & Showtimes Section -->
+    <div class="space-y-6">
+        <h2 class="text-2xl font-black tracking-tight text-white flex items-center gap-2">
+            <span>Available Screenings</span>
+            <span class="text-xs font-normal text-slate-400">• Select a showtime to choose seats</span>
+        </h2>
+
+        {% if theatres_map %}
+        <div class="space-y-6">
+            {% for theatre_id, tdata in theatres_map.items() %}
+            <div class="glass-panel rounded-2xl p-6 border border-white/10 space-y-6">
+                
+                <!-- Theatre Header -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-4">
+                    <div>
+                        <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                            <span>🏢 {{ tdata.theatre_name }}</span>
+                            <span class="text-xs px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-white/5">{{ tdata.theatre_city }}</span>
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-1">{{ tdata.theatre_address }}</p>
+                    </div>
+                </div>
+
+                <!-- Showtimes Grouped by Date -->
+                <div class="space-y-4">
+                    {% for date_str, show_list in tdata.dates.items() %}
+                    <div class="bg-slate-950/50 rounded-xl p-4 border border-white/5 space-y-3">
+                        <div class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span>{{ date_str }}</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                            {% for s in show_list %}
+                            <a href="{{ url_for('seat_selection', show_id=s.show_id) }}" 
+                               class="group flex flex-col p-3 rounded-xl bg-slate-900 border border-white/10 hover:border-amber-400 hover:bg-slate-800/80 transition-all text-center">
+                                <span class="text-base font-extrabold text-white group-hover:text-amber-400 transition-colors">
+                                    {{ s.start_time }}
+                                </span>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
+                                    {{ s.screen_type }} • Sc {{ s.screen_number }}
+                                </span>
+                                <div class="mt-2 pt-2 border-t border-white/5 flex items-center justify-between text-[11px]">
+                                    <span class="text-slate-500 font-medium">{{ s.available_seats }} left</span>
+                                    <span class="text-amber-300 font-bold">₹{{ "%.0f"|format(s.base_price|float) }}</span>
+                                </div>
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="p-12 text-center bg-slate-900/50 rounded-2xl border border-white/5 text-slate-400">
+            No active screenings scheduled for this movie at this moment.
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

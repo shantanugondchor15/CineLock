@@ -1,0 +1,73 @@
+flowchart TD
+    subgraph ClientLayer["1. Presentation Layer (Browser)"]
+        UI_Home["Movie Catalog & Filters (HTML5 + Tailwind CSS)"]
+        UI_SeatMap["Interactive Seat Map (Vanilla JS)"]
+        UI_Timer["5-Min Lock Countdown Engine"]
+        UI_Admin["Admin Analytics (Chart.js)"]
+    end
+
+    subgraph AppLayer["2. Backend Application Layer (Python Flask)"]
+        Router["Flask REST & Template Controller (app.py)"]
+        AuthContext["Customer Session Switcher"]
+        DBDriver["Plain SQL DB-API 2.0 (mysql.connector / PyMySQL)"]
+        NoORM["Explicit Parameterized SQL Queries (Zero ORM)"]
+    end
+
+    subgraph DBLayer["3. Database Layer (MySQL 8.0 InnoDB)"]
+        subgraph StorageEngine["InnoDB Storage Engine"]
+            RowLocks["Row-Level Locks (X-Locks via FOR UPDATE)"]
+            DeadlockDetector["Deadlock Detection (Sorted Seat Order)"]
+            WAL["Write-Ahead Redo Log (WAL) & Buffer Pool"]
+        end
+
+        subgraph StoredLogic["Server-Side Logic"]
+            SP_Lock["SP: lock_seats() (Atomic Lock & Timer)"]
+            SP_Confirm["SP: confirm_booking() (Confirm & Payment)"]
+            SP_Release["SP: release_expired_locks() (Cursor Cleanup)"]
+            FN_Price["FN: fn_calculate_ticket_price()"]
+            EVT_Timer["EVENT: evt_release_expired_locks (Every 1m)"]
+        end
+
+        subgraph TriggersAndAudit["Integrity & Audit"]
+            TRG_DoubleBooking["TRG: trg_prevent_double_booking"]
+            TRG_Audit["TRG: trg_show_seat_audit"]
+            AuditTable[("seat_audit_log")]
+        end
+
+        subgraph RelationalTables["3NF Relational Tables & Views"]
+            CustomerTable[("customer")]
+            MovieTable[("movie")]
+            TheatreTable[("theatre")]
+            ScreenTable[("screen")]
+            SeatTable[("seat")]
+            ShowTimeTable[("show_time")]
+            ShowSeatTable[("show_seat")]
+            BookingTable[("booking")]
+            BookingSeatTable[("booking_seat")]
+            PaymentTable[("payment")]
+            Views["Views: available_seats_view, booking_summary_view, revenue_per_movie_view"]
+        end
+    end
+
+    UI_SeatMap -->|"POST /api/seats/lock"| Router
+    UI_Timer -->|"Auto-refresh on expiry"| Router
+    UI_Admin -->|"GET /api/admin/analytics"| Router
+    Router --> DBDriver
+    DBDriver --> NoORM
+    NoORM --> SP_Lock
+    NoORM --> SP_Confirm
+    NoORM --> Views
+
+    SP_Lock -->|"SELECT ... FOR UPDATE (ORDER BY seat_id)"| RowLocks
+    SP_Lock --> ShowSeatTable
+    SP_Confirm --> BookingTable
+    SP_Confirm --> BookingSeatTable
+    SP_Confirm --> PaymentTable
+    SP_Confirm --> FN_Price
+
+    EVT_Timer --> SP_Release
+    SP_Release --> ShowSeatTable
+
+    ShowSeatTable -->|"AFTER UPDATE"| TRG_Audit
+    TRG_Audit --> AuditTable
+    ShowSeatTable -->|"BEFORE UPDATE"| TRG_DoubleBooking

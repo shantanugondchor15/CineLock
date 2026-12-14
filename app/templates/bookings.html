@@ -1,0 +1,110 @@
+<!-- app/templates/bookings.html -->
+{% extends "base.html" %}
+
+{% block title %}My Booking History • CineLock{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-6">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-white">Booking History</h1>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                Viewing tickets reserved under account: <strong class="text-slate-200">{{ current_customer.first_name }} {{ current_customer.last_name }}</strong> ({{ current_customer.email }})
+            </p>
+        </div>
+
+        <a href="{{ url_for('index') }}" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase tracking-wider transition-all self-start sm:self-auto">
+            Book New Tickets
+        </a>
+    </div>
+
+    {% if bookings %}
+    <div class="space-y-4">
+        {% for b in bookings %}
+        <div class="glass-panel rounded-2xl p-6 border border-white/10 hover:border-white/20 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            
+            <!-- Movie Info -->
+            <div class="flex items-center gap-4">
+                <img src="{{ b.poster_url }}" alt="{{ b.movie_title }}" class="w-16 h-24 object-cover rounded-xl border border-white/10 shrink-0 bg-black">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-mono font-bold text-amber-400">{{ b.booking_reference }}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full font-extrabold uppercase {% if b.booking_status == 'CONFIRMED' %}bg-emerald-500/20 text-emerald-300 border border-emerald-500/30{% else %}bg-rose-500/20 text-rose-300 border border-rose-500/30{% endif %}">
+                            {{ b.booking_status }}
+                        </span>
+                    </div>
+                    <h3 class="text-lg font-bold text-white">{{ b.movie_title }}</h3>
+                    <p class="text-xs text-slate-400">{{ b.theatre_name }} • Screen {{ b.screen_number }}</p>
+                    <p class="text-xs text-slate-500">{{ b.show_date }} at {{ b.start_time }}</p>
+                </div>
+            </div>
+
+            <!-- Seat List & Price -->
+            <div class="space-y-1 text-left md:text-right">
+                <div class="text-xs text-slate-400">Seats ({{ b.ticket_count }}):</div>
+                <div class="text-sm font-black font-mono text-slate-200">{{ b.seats_list }}</div>
+                <div class="text-lg font-black text-amber-300">₹{{ "%.2f"|format(b.total_amount|float) }}</div>
+                <div class="text-[10px] text-slate-500">Booked on {{ b.booking_time }}</div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-3 w-full md:w-auto justify-end">
+                {% if b.booking_status == 'CONFIRMED' %}
+                <a href="{{ url_for('ticket', booking_reference=b.booking_reference) }}" 
+                   class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors">
+                    View Ticket
+                </a>
+                <button type="button" 
+                        onclick="cancelBooking({{ b.booking_id }})" 
+                        class="px-4 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300 font-bold text-xs transition-colors">
+                    Cancel Booking
+                </button>
+                {% else %}
+                <span class="text-xs text-slate-500 font-medium italic">Cancelled & Refunded</span>
+                {% endif %}
+            </div>
+
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="p-16 text-center bg-slate-900/50 rounded-2xl border border-white/5 space-y-4">
+        <div class="text-4xl">🎟️</div>
+        <h3 class="text-lg font-bold text-white">No bookings found for this customer</h3>
+        <p class="text-xs text-slate-400">Select any movie from the home page to test booking and seat locking.</p>
+        <a href="{{ url_for('index') }}" class="inline-block px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs uppercase tracking-wider">
+            Explore Movies
+        </a>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function cancelBooking(bookingId) {
+    if (!confirm("Are you sure you want to cancel this booking? Seats will be restored to AVAILABLE in the database.")) {
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/booking/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ booking_id: bookingId })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'SUCCESS') {
+            showToast(data.message, "success");
+            setTimeout(() => window.location.reload(), 1000);
+        } else {
+            showToast(data.message || "Failed to cancel booking.", "error");
+        }
+    } catch (err) {
+        showToast("Error processing cancellation.", "error");
+    }
+}
+</script>
+{% endblock %}
